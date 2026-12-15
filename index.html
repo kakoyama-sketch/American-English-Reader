@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>アメリカ英語リーダー（音声読み上げ＆ワンタッチ英和辞書）</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --border: #d8dee9;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #1f4e78;
+      --accent-hover: #163a5a;
+      --highlight-word: #dcebff;
+      --highlight-sent: #fff7cc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: "Meiryo", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .header {
+      background: #f2f4f7;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 17px;
+      color: var(--accent);
+    }
+
+    .dict-badge {
+      font-size: 12px;
+      color: #4b5563;
+      background: #e5e7eb;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .dict-badge.ready {
+      background: #e6f7ed;
+      color: #1e6b34;
+    }
+
+    .main {
+      padding: 16px 18px 20px;
+    }
+
+    .hint-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .mode-tabs {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .btn {
+      padding: 6px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-active {
+      background: #e0ecff;
+      border-color: #7da7d9;
+      color: #163a5a;
+      font-weight: 600;
+    }
+
+    textarea#inputText {
+      width: 100%;
+      height: 220px;
+      padding: 12px 14px;
+      font-size: 16px;
+      line-height: 1.65;
+      font-family: Georgia, "Times New Roman", "Meiryo", serif;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      resize: vertical;
+      color: var(--text);
+    }
+
+    .reader-view {
+      display: none;
+      width: 100%;
+      min-height: 220px;
+      max-height: 380px;
+      overflow-y: auto;
+      padding: 14px 16px;
+      font-size: 17px;
+      line-height: 1.85;
+      font-family: Georgia, "Times New Roman", "Meiryo", serif;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fcfdff;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .sentence {
+      border-radius: 4px;
+      transition: background 0.15s ease;
+    }
+
+    .sentence.active-sent {
+      background: var(--highlight-sent);
+    }
+
+    .word {
+      cursor: pointer;
+      border-radius: 3px;
+      padding: 0 1px;
+    }
+
+    .word:hover,
+    .word.active-word {
+      background: var(--highlight-word);
+      text-decoration: underline;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #eef2f6;
+      font-size: 13px;
+    }
+
+    .left-actions,
+    .voice-settings {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select#voiceSelect {
+      max-width: 240px;
+      padding: 5px 8px;
+      font-size: 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    .seek-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    input[type="range"]#seekSlider {
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .player-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .status-line {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #4b5563;
+      min-height: 20px;
+    }
+
+    /* 辞書ツールチップ */
+    #tooltip {
+      position: fixed;
+      z-index: 9999;
+      display: none;
+      max-width: 380px;
+      background: #fffbe6;
+      border: 1px solid #b8a96a;
+      border-radius: 8px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+      padding: 10px 12px;
+      font-family: "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif;
+      pointer-events: auto;
+    }
+
+    #tooltip .tt-head {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1f3864;
+      margin-bottom: 4px;
+    }
+
+    #tooltip .tt-body {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #222222;
+      white-space: pre-line;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>アメリカ英語リーダー（音声読み上げ＆辞書）</h1>
+      <span id="dictStatus" class="dict-badge">辞書: 準備中…</span>
+    </div>
+
+    <div class="main">
+      <div class="hint-bar">
+        <span>※ リーダー表示中は、英単語にマウスを重ねる（スマホはタップ）と日本語の意味が出ます</span>
+        <div class="mode-tabs">
+          <button id="editModeBtn" class="btn btn-active" type="button">英文入力・編集</button>
+          <button id="readModeBtn" class="btn" type="button">辞書リーダー表示</button>
+        </div>
+      </div>
+
+      <!-- 英文入力エリア -->
+      <textarea id="inputText" placeholder="ここにアメリカ英語の文章を貼り付けてください。貼り付けたあと「▶ 再生」または「辞書リーダー表示」を押すと、単語の意味を調べながら読み上げられます。"></textarea>
+
+      <!-- 辞書＆ハイライト表示エリア -->
+      <div id="readerView" class="reader-view"></div>
+
+      <!-- 設定行 -->
+      <div class="controls-row">
+        <div class="left-actions">
+          <button id="pasteBtn" class="btn" type="button">クリップボードから貼り付け</button>
+          <button id="sampleBtn" class="btn" type="button">サンプル英文</button>
+          <button id="clearBtn" class="btn" type="button">クリア</button>
+        </div>
+        <div class="voice-settings">
+          <label for="voiceSelect">声:</label>
+          <select id="voiceSelect"></select>
+          <label for="rateSlider">速さ:</label>
+          <input id="rateSlider" type="range" min="0.6" max="1.6" step="0.1" value="1.0" style="width:110px;" />
+          <span id="rateVal">1.0x</span>
+        </div>
+      </div>
+
+      <!-- 文単位シークバー -->
+      <div class="seek-row">
+        <span id="sentPosLabel">0 / 0 文</span>
+        <input id="seekSlider" type="range" min="0" max="0" step="1" value="0" />
+        <span id="sentTotalLabel">0 文</span>
+      </div>
+
+      <!-- 再生コントロール -->
+      <div class="player-buttons">
+        <button id="prev3Btn" class="btn" type="button">« 3文戻る</button>
+        <button id="prev1Btn" class="btn" type="button">‹ 前の文</button>
+        <button id="playBtn" class="btn btn-primary" type="button" style="min-width:120px;">▶ 再生</button>
+        <button id="stopBtn" class="btn" type="button">■ 停止</button>
+        <button id="next1Btn" class="btn" type="button">次の文 ›</button>
+        <button id="next3Btn" class="btn" type="button">3文進む »</button>
+      </div>
+
+      <div id="statusLine" class="status-line">英文を貼り付けて「▶ 再生」を押してください</div>
+    </div>
+  </div>
+
+  <!-- 辞書ポップアップ -->
+  <div id="tooltip">
+    <div id="ttHead" class="tt-head"></div>
+    <div id="ttBody" class="tt-body"></div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 辞書データ（EJDict + 不規則変化・語尾復元）
+    // ============================================================
+    const DICT_CACHE_KEY = "ejdict_hand_utf8_v1";
+    const DICT_BASE_URL = "https://raw.githubusercontent.com/kujirahand/EJDict/master/src/";
+    const WORD_RE = /[A-Za-z]+(?:['\u2019][A-Za-z]+)*/g;
+
+    const IRREGULAR = {
+      was: "be", were: "be", been: "be", being: "be", am: "be", are: "be", is: "be",
+      had: "have", has: "have", did: "do", done: "do", does: "do", went: "go", gone: "go",
+      made: "make", said: "say", got: "get", gotten: "get", took: "take", taken: "take",
+      came: "come", saw: "see", seen: "see", knew: "know", known: "know", thought: "think",
+      gave: "give", given: "give", found: "find", told: "tell", felt: "feel", left: "leave",
+      kept: "keep", began: "begin", begun: "begin", brought: "bring", bought: "buy",
+      ran: "run", wrote: "write", written: "write", spoke: "speak", spoken: "speak",
+      ate: "eat", eaten: "eat", drove: "drive", driven: "drive", wore: "wear", worn: "wear",
+      swam: "swim", swum: "swim", sang: "sing", sung: "sing", taught: "teach", caught: "catch",
+      built: "build", sent: "send", spent: "spend", held: "hold", stood: "stand",
+      understood: "understand", met: "meet", paid: "pay", sat: "sit", lost: "lose", led: "lead",
+      fell: "fall", fallen: "fall", chose: "choose", chosen: "choose", forgot: "forget",
+      forgotten: "forget", broke: "break", broken: "break", grew: "grow", grown: "grow",
+      drew: "draw", drawn: "draw", rose: "rise", risen: "rise", threw: "throw", thrown: "throw",
+      flew: "fly", flown: "fly", hid: "hide", hidden: "hide", hung: "hang", heard: "hear",
+      slept: "sleep", woke: "wake", woken: "wake", won: "win", shook: "shake", shaken: "shake",
+      men: "man", women: "woman", children: "child", feet: "foot", teeth: "tooth", mice: "mouse"
+    };
+
+    const SUFFIX_RULES = [
+      ["ies", "y"], ["ied", "y"], ["ier", "y"], ["iest", "y"], ["ily", "y"],
+      ["es", ""], ["s", ""], ["ed", ""], ["ed", "e"], ["ing", ""], ["ing", "e"],
+      ["er", ""], ["er", "e"], ["est", ""], ["est", "e"], ["ly", ""]
+    ];
+
+    const BUILTIN = {
+      i: "私は,私が",
+      a: "《不定冠詞》1つの,ある,…につき (a day = 1日につき)",
+      an: "《不定冠詞》1つの,ある (母音で始まる語の前で a の代わりに使う)",
+      ok: "オーケー,よろしい,大丈夫な (= okay)"
+    };
+
+    let dictEntries = {};
+    let dictReady = false;
+    const onlineCache = {};
+
+    function candidateForms(word) {
+      const w = word.replace(/\u2019/g, "'").toLowerCase();
+      const out = [w];
+      const add = (x) => {
+        if (x.length >= 2 && !out.includes(x)) out.push(x);
+      };
+
+      if (IRREGULAR[w]) add(IRREGULAR[w]);
+      if (w.endsWith("'s") || w.endsWith("s'")) {
+        add(w.endsWith("'s") ? w.slice(0, -2) : w.slice(0, -1));
+      }
+      if (w.endsWith("n't")) add(w.slice(0, -3));
+
+      for (const [suf, rep] of SUFFIX_RULES) {
+        if (w.endsWith(suf) && w.length - suf.length >= 2) {
+          const stem = w.slice(0, w.length - suf.length) + rep;
+          add(stem);
+          if (rep === "" && stem.length >= 3 && stem[stem.length - 1] === stem[stem.length - 2]) {
+            add(stem.slice(0, -1));
+          }
+        }
+      }
+      return out;
+    }
+
+    function formatMeaning(meaning, maxSenses = 5, maxChars = 260) {
+      const senses = meaning
+        .split(" / ")
+        .map((s) => s.replace(/〈[CU]〉/g, "").replace(/[『』]/g, "").trim())
+        .filter(Boolean);
+
+      const lines = [];
+      let total = 0;
+      for (const s of senses.slice(0, maxSenses)) {
+        if (lines.length && total + s.length > maxChars) break;
+        const clipped = s.length <= 90 ? s : s.slice(0, 88) + "…";
+        lines.push("・" + clipped);
+        total += s.length;
+      }
+      if (senses.length > lines.length) lines.push("…");
+      return lines.join("\n");
+    }
+
+    function parseDictText(rawText) {
+      const low = {};
+      const cap = {};
+      for (const line of rawText.split(/\r?\n/)) {
+        const tab = line.indexOf("\t");
+        if (tab === -1) continue;
+        const w = line.slice(0, tab).trim();
+        const m = line.slice(tab + 1);
+        const lw = w.toLowerCase();
+        const target = w === lw ? low : cap;
+        target[lw] = target[lw] ? target[lw] + " / " + m : m;
+      }
+      const entries = { ...low };
+      for (const [lw, m] of Object.entries(cap)) {
+        entries[lw] = entries[lw] ? entries[lw] + " / " + m : m;
+      }
+      for (const [w, m] of Object.entries(BUILTIN)) {
+        if (!entries[w]) entries[w] = m;
+      }
+      return entries;
+    }
+
+    async function initDictionary() {
+      const statusEl = document.getElementById("dictStatus");
+      try {
+        let raw = null;
+        try {
+          raw = localStorage.getItem(DICT_CACHE_KEY);
+        } catch (_) {}
+
+        if (!raw) {
+          statusEl.textContent = "辞書: 初回ダウンロード中…（約4.5万語）";
+          const letters = "abcdefghijklmnopqrstuvwxyz".split("");
+          const parts = await Promise.all(
+            letters.map(async (c) => {
+              const res = await fetch(`${DICT_BASE_URL}${c}.txt`);
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              return res.text();
+            })
+          );
+          raw = parts.join("\n");
+          try {
+            localStorage.setItem(DICT_CACHE_KEY, raw);
+          } catch (_) {}
+        }
+
+        dictEntries = parseDictText(raw);
+        const count = Object.keys(dictEntries).length;
+        if (count < 1000) throw new Error("辞書データ不足");
+        dictReady = true;
+        statusEl.textContent = `辞書: ${count.toLocaleString()}語 準備完了`;
+        statusEl.classList.add("ready");
+      } catch (err) {
+        statusEl.textContent = "辞書: 読み込み失敗（オンライン補完のみ動作）";
+      }
+    }
+
+    function lookupWordLocal(word) {
+      const w = word.replace(/\u2019/g, "'").toLowerCase();
+      for (const cand of candidateForms(w)) {
+        const m = dictEntries[cand];
+        if (!m) continue;
+        let head = cand !== w ? `${w}  →  ${cand}` : w;
+        const ref = m.match(/^([A-Za-z']+)の(過去分詞|過去形|過去|現在分詞|複数形|比較級|最上級|三人称単数)/);
+        const alias = m.match(/^=\s*([A-Za-z' ]+)$/);
+        const target = (ref ? ref[1] : alias ? alias[1].trim() : "").toLowerCase();
+        if (target && target !== cand && dictEntries[target]) {
+          head = `${w}  →  ${target}` + (ref ? `（${target}の${ref[2]}）` : "");
+          return { head, body: formatMeaning(dictEntries[target]) };
+        }
+        return { head, body: formatMeaning(m) };
+      }
+      return null;
+    }
+
+    async function lookupOnlineFallback(word) {
+      const key = word.toLowerCase().replace(/\u2019/g, "'");
+      if (onlineCache[key]) return onlineCache[key];
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(key)}&langpair=en|ja`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const translated = data?.responseData?.translatedText;
+      const result = translated ? `（オンライン補完）${translated}` : "辞書に見つかりませんでした。";
+      onlineCache[key] = result;
+      return result;
+    }
+
+    // ============================================================
+    // UI & ツールチップ制御
+    // ============================================================
+    const inputText = document.getElementById("inputText");
+    const readerView = document.getElementById("readerView");
+    const editModeBtn = document.getElementById("editModeBtn");
+    const readModeBtn = document.getElementById("readModeBtn");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const rateSlider = document.getElementById("rateSlider");
+    const rateVal = document.getElementById("rateVal");
+    const seekSlider = document.getElementById("seekSlider");
+    const sentPosLabel = document.getElementById("sentPosLabel");
+    const sentTotalLabel = document.getElementById("sentTotalLabel");
+    const playBtn = document.getElementById("playBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const prev1Btn = document.getElementById("prev1Btn");
+    const prev3Btn = document.getElementById("prev3Btn");
+    const next1Btn = document.getElementById("next1Btn");
+    const next3Btn = document.getElementById("next3Btn");
+    const statusLine = document.getElementById("statusLine");
+
+    const tooltip = document.getElementById("tooltip");
+    const ttHead = document.getElementById("ttHead");
+    const ttBody = document.getElementById("ttBody");
+
+    let hoverTimer = null;
+    let activeWordEl = null;
+
+    function showTooltip(head, body, clientX, clientY) {
+      ttHead.textContent = head;
+      ttBody.textContent = body;
+      tooltip.style.display = "block";
+
+      const rect = tooltip.getBoundingClientRect();
+      let left = clientX + 12;
+      let top = clientY + 18;
+      if (left + rect.width > window.innerWidth - 8) {
+        left = Math.max(8, window.innerWidth - rect.width - 8);
+      }
+      if (top + rect.height > window.innerHeight - 8) {
+        top = Math.max(8, clientY - rect.height - 12);
+      }
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      clearTimeout(hoverTimer);
+      tooltip.style.display = "none";
+      if (activeWordEl) {
+        activeWordEl.classList.remove("active-word");
+        activeWordEl = null;
+      }
+    }
+
+    async function handleWordLookup(wordEl, clientX, clientY) {
+      if (activeWordEl) activeWordEl.classList.remove("active-word");
+      activeWordEl = wordEl;
+      wordEl.classList.add("active-word");
+
+      const word = wordEl.dataset.word;
+      if (!dictReady) {
+        showTooltip(word, "辞書を準備中です…", clientX, clientY);
+        return;
+      }
+      const found = lookupWordLocal(word);
+      if (found) {
+        showTooltip(found.head, found.body, clientX, clientY);
+      } else {
+        showTooltip(word, "辞書に無いため検索中…", clientX, clientY);
+        try {
+          const text = await lookupOnlineFallback(word);
+          if (activeWordEl === wordEl) {
+            showTooltip(word, text, clientX, clientY);
+          }
+        } catch (_) {
+          if (activeWordEl === wordEl) {
+            showTooltip(word, "意味を取得できませんでした。", clientX, clientY);
+          }
+        }
+      }
+    }
+
+    // ============================================================
+    // 英文の文分割 & リーダー構築
+    // ============================================================
+    let sentences = [];
+    let currentSentIdx = 0;
+    let isPlaying = false;
+    let isPaused = false;
+    let playSessionId = 0;
+
+    function cleanText(text) {
+      return text
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201c\u201d]/g, '"')
+        .replace(/\u2013/g, "-")
+        .replace(/\u2014/g, " - ")
+        .replace(/\u00a0/g, " ")
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n\s*\n+/g, "\n\n")
+        .trim();
+    }
+
+    function splitIntoSentences(text) {
+      const cleaned = cleanText(text);
+      if (!cleaned) return [];
+      // 段落ごとに分け、文末記号(. ! ?)の後ろで分割
+      const paragraphs = cleaned.split(/\n+/);
+      const result = [];
+      for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
+        const para = paragraphs[pIdx].trim();
+        if (!para) continue;
+        const parts = para.match(/[^.!?]+(?:[.!?]+["')\]]*|$)/g) || [para];
+        parts.forEach((part, idx) => {
+          const trimmed = part.trim();
+          if (trimmed) {
+            result.push({
+              text: trimmed,
+              paragraphBreakAfter: idx === parts.length - 1 && pIdx < paragraphs.length - 1
+            });
+          }
+        });
+      }
+      return result;
+    }
+
+    function renderReaderFromText() {
+      sentences = splitIntoSentences(inputText.value);
+      readerView.innerHTML = "";
+
+      sentences.forEach((sentObj, sIdx) => {
+        const sentSpan = document.createElement("span");
+        sentSpan.className = "sentence";
+        sentSpan.dataset.sentIdx = String(sIdx);
+
+        // 単語と記号に分解して span 化
+        let lastIndex = 0;
+        const str = sentObj.text;
+        WORD_RE.lastIndex = 0;
+        let match;
+        while ((match = WORD_RE.exec(str)) !== null) {
+          if (match.index > lastIndex) {
+            sentSpan.appendChild(document.createTextNode(str.slice(lastIndex, match.index)));
+          }
+          const wSpan = document.createElement("span");
+          wSpan.className = "word";
+          wSpan.dataset.word = match[0];
+          wSpan.textContent = match[0];
+
+          // PCマウスオーバー
+          wSpan.addEventListener("mouseenter", (e) => {
+            clearTimeout(hoverTimer);
+            hoverTimer = setTimeout(() => {
+              handleWordLookup(wSpan, e.clientX, e.clientY);
+            }, 300);
+          });
+          wSpan.addEventListener("mouseleave", () => {
+            clearTimeout(hoverTimer);
+          });
+
+          // クリック・タップで即座に意味表示
+          wSpan.addEventListener("click", (e) => {
+            e.stopPropagation();
+            handleWordLookup(wSpan, e.clientX, e.clientY);
+          });
+
+          sentSpan.appendChild(wSpan);
+          lastIndex = match.index + match[0].length;
+        }
+        if (lastIndex < str.length) {
+          sentSpan.appendChild(document.createTextNode(str.slice(lastIndex)));
+        }
+
+        // 文の空白をクリックしたらその文から再生
+        sentSpan.addEventListener("click", () => {
+          hideTooltip();
+          jumpToSentence(sIdx, true);
+        });
+
+        readerView.appendChild(sentSpan);
+        readerView.appendChild(document.createTextNode(sentObj.paragraphBreakAfter ? "\n\n" : " "));
+      });
+
+      currentSentIdx = 0;
+      updateSeekUI();
+    }
+
+    function setMode(mode) {
+      hideTooltip();
+      if (mode === "read") {
+        renderReaderFromText();
+        inputText.style.display = "none";
+        readerView.style.display = "block";
+        editModeBtn.classList.remove("btn-active");
+        readModeBtn.classList.add("btn-active");
+      } else {
+        stopSpeech();
+        readerView.style.display = "none";
+        inputText.style.display = "block";
+        readModeBtn.classList.remove("btn-active");
+        editModeBtn.classList.add("btn-active");
+      }
+    }
+
+    function updateSeekUI() {
+      const total = sentences.length;
+      seekSlider.max = total > 0 ? total - 1 : 0;
+      seekSlider.value = total > 0 ? currentSentIdx : 0;
+      sentPosLabel.textContent = total > 0 ? `${currentSentIdx + 1} / ${total} 文` : "0 / 0 文";
+      sentTotalLabel.textContent = `${total} 文`;
+
+      document.querySelectorAll(".sentence").forEach((el) => {
+        const idx = Number(el.dataset.sentIdx);
+        el.classList.toggle("active-sent", idx === currentSentIdx && (isPlaying || isPaused));
+      });
+    }
+
+    // ============================================================
+    // 音声合成（Web Speech API - en-US 優先）
+    // ============================================================
+    let usVoices = [];
+
+    function populateVoices() {
+      const all = window.speechSynthesis.getVoices();
+      const enUS = all.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en-us"));
+      const enAny = all.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
+      usVoices = enUS.length > 0 ? enUS : (enAny.length > 0 ? enAny : all);
+
+      const prevSelected = voiceSelect.value;
+      voiceSelect.innerHTML = "";
+
+      if (usVoices.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "既定のアメリカ英語音声 (en-US)";
+        voiceSelect.appendChild(opt);
+        return;
+      }
+
+      usVoices.forEach((v, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+
+      if (prevSelected && voiceSelect.querySelector(`option[value="${prevSelected}"]`)) {
+        voiceSelect.value = prevSelected;
+      }
+    }
+
+    if ("speechSynthesis" in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function speakSentence(idx, sessionId) {
+      if (sessionId !== playSessionId) return;
+      if (idx < 0 || idx >= sentences.length) {
+        isPlaying = false;
+        isPaused = false;
+        playBtn.textContent = "▶ 再生";
+        statusLine.textContent = "最後まで読み上げました";
+        updateSeekUI();
+        return;
+      }
+
+      currentSentIdx = idx;
+      updateSeekUI();
+
+      // 現在の文が見える位置へ自動スクロール
+      const activeEl = readerView.querySelector(`.sentence[data-sent-idx="${idx}"]`);
+      if (activeEl) {
+        activeEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(sentences[idx].text);
+      utter.lang = "en-US";
+      const vIdx = Number(voiceSelect.value);
+      if (usVoices[vIdx]) {
+        utter.voice = usVoices[vIdx];
+      }
+      utter.rate = parseFloat(rateSlider.value);
+
+      utter.onend = () => {
+        if (sessionId === playSessionId && isPlaying && !isPaused) {
+          speakSentence(idx + 1, sessionId);
+        }
+      };
+
+      utter.onerror = (e) => {
+        if (e.error !== "interrupted" && e.error !== "canceled") {
+          statusLine.textContent = `音声エラー: ${e.error}`;
+        }
+      };
+
+      statusLine.textContent = `再生中（${idx + 1} / ${sentences.length} 文目）`;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function startOrTogglePlay() {
+      if (!("speechSynthesis" in window)) {
+        alert("このブラウザは音声読み上げ（Web Speech API）に対応していません。");
+        return;
+      }
+
+      if (inputText.style.display !== "none") {
+        if (!cleanText(inputText.value)) {
+          alert("先に英文を貼り付けてください。");
+          return;
+        }
+        setMode("read");
+      }
+
+      if (sentences.length === 0) {
+        renderReaderFromText();
+        if (sentences.length === 0) return;
+      }
+
+      // 再生中なら一時停止
+      if (isPlaying && !isPaused) {
+        isPaused = true;
+        window.speechSynthesis.pause();
+        playBtn.textContent = "▶ 再開";
+        statusLine.textContent = `一時停止中（${currentSentIdx + 1} / ${sentences.length} 文目）`;
+        return;
+      }
+
+      // 一時停止中なら再開
+      if (isPlaying && isPaused) {
+        isPaused = false;
+        window.speechSynthesis.resume();
+        playBtn.textContent = "❚❚ 一時停止";
+        statusLine.textContent = `再生中（${currentSentIdx + 1} / ${sentences.length} 文目）`;
+        return;
+      }
+
+      // 新規再生開始
+      isPlaying = true;
+      isPaused = false;
+      playSessionId += 1;
+      playBtn.textContent = "❚❚ 一時停止";
+      speakSentence(currentSentIdx, playSessionId);
+    }
+
+    function stopSpeech() {
+      playSessionId += 1;
+      isPlaying = false;
+      isPaused = false;
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      currentSentIdx = 0;
+      playBtn.textContent = "▶ 再生";
+      statusLine.textContent = "停止しました";
+      updateSeekUI();
+    }
+
+    function jumpToSentence(newIdx, autoPlay = true) {
+      if (sentences.length === 0) return;
+      const clamped = Math.max(0, Math.min(sentences.length - 1, newIdx));
+      currentSentIdx = clamped;
+      updateSeekUI();
+
+      if (autoPlay || isPlaying) {
+        isPlaying = true;
+        isPaused = false;
+        playSessionId += 1;
+        playBtn.textContent = "❚❚ 一時停止";
+        speakSentence(currentSentIdx, playSessionId);
+      }
+    }
+
+    // ============================================================
+    // イベント登録
+    // ============================================================
+    editModeBtn.addEventListener("click", () => setMode("edit"));
+    readModeBtn.addEventListener("click", () => {
+      if (!cleanText(inputText.value)) {
+        alert("先に英文を貼り付けてください。");
+        return;
+      }
+      setMode("read");
+    });
+
+    playBtn.addEventListener("click", startOrTogglePlay);
+    stopBtn.addEventListener("click", stopSpeech);
+    prev1Btn.addEventListener("click", () => jumpToSentence(currentSentIdx - 1, isPlaying));
+    prev3Btn.addEventListener("click", () => jumpToSentence(currentSentIdx - 3, isPlaying));
+    next1Btn.addEventListener("click", () => jumpToSentence(currentSentIdx + 1, isPlaying));
+    next3Btn.addEventListener("click", () => jumpToSentence(currentSentIdx + 3, isPlaying));
+
+    seekSlider.addEventListener("input", () => {
+      if (sentences.length === 0) return;
+      jumpToSentence(Number(seekSlider.value), isPlaying);
+    });
+
+    rateSlider.addEventListener("input", () => {
+      rateVal.textContent = `${parseFloat(rateSlider.value).toFixed(1)}x`;
+      if (isPlaying && !isPaused) {
+        playSessionId += 1;
+        speakSentence(currentSentIdx, playSessionId);
+      }
+    });
+
+    document.getElementById("pasteBtn").addEventListener("click", async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text) {
+          alert("クリップボードにテキストがありません。");
+          return;
+        }
+        inputText.value = text;
+        setMode("read");
+      } catch (_) {
+        alert("クリップボードの読み取りが許可されませんでした。入力欄に Ctrl+V で直接貼り付けてください。");
+      }
+    });
+
+    document.getElementById("sampleBtn").addEventListener("click", () => {
+      inputText.value =
+        "Reading American English articles every day is one of the most effective ways to build practical vocabulary.\n\n" +
+        "When you encounter an unfamiliar word, hover your mouse over it or tap it to check its meaning immediately without breaking your concentration.";
+      setMode("read");
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      stopSpeech();
+      inputText.value = "";
+      readerView.innerHTML = "";
+      sentences = [];
+      updateSeekUI();
+      setMode("edit");
+      statusLine.textContent = "クリアしました";
+    });
+
+    // 画面の余白クリックやスクロールで辞書ポップアップを閉じる
+    document.addEventListener("click", (e) => {
+      if (!tooltip.contains(e.target) && !e.target.classList.contains("word")) {
+        hideTooltip();
+      }
+    });
+    readerView.addEventListener("scroll", hideTooltip);
+
+    // 起動時に辞書をロード
+    initDictionary();
+  </script>
+</body>
+</html>
