@@ -243,6 +243,26 @@
       gap: 6px;
     }
 
+    .voice-status {
+      flex-basis: 100%;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .unknown-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    select#voiceSelect:disabled {
+      background: #f1f5f9;
+      color: #6b7280;
+    }
+
     .seek-row {
       display: flex;
       align-items: center;
@@ -345,7 +365,7 @@
         </div>
       </div>
 
-      <!-- アメリカ英語 音声設定パネル（男女切替＆ナチュラル音声選択） -->
+      <!-- アメリカ英語（en-US）の音声設定。男女は音声名から推定し、判定不能は明示する。 -->
       <div class="voice-panel">
         <div class="gender-group">
           <span>アメリカ英語 (en-US):</span>
@@ -353,9 +373,16 @@
           <label><input type="radio" name="voiceGender" value="male" /> 男性</label>
         </div>
         <div>
-          <label for="voiceSelect">音声詳細:</label>
-          <select id="voiceSelect"></select>
+          <label for="voiceSelect">音声:</label>
+          <select id="voiceSelect" disabled>
+            <option value="">音声一覧を読み込み中…</option>
+          </select>
         </div>
+        <label class="unknown-toggle">
+          <input id="includeUnknownVoices" type="checkbox" /> 性別不明の米国英語音声も表示（試聴して判断）
+        </label>
+        <button id="testVoiceBtn" class="btn" type="button">選択した声を試聴</button>
+        <div id="voiceStatus" class="voice-status" aria-live="polite">米国英語の音声を検索しています…</div>
       </div>
 
       <!-- 文単位シークバー -->
@@ -377,7 +404,7 @@
 
       <div id="statusLine" class="status-line">英文を貼り付けて「▶ 再生」を押してください</div>
       <div class="voice-tip">
-        ※ より人間らしい自然なアメリカ英語で聴くコツ：PCでは <strong>Microsoft Edge</strong>（Aria / Andrew / Jenny などの Natural 音声が無料で使えます）、iPhoneでは「設定 ＞ アクセシビリティ ＞ 読み上げコンテンツ ＞ 声 ＞ 英語（アメリカ）」から高品質（拡張）音声を追加すると一段と自然になります。
+        ※ 自然さは端末に入っている音声に依存します。PCではMicrosoft EdgeのNatural/Neural系 en-US 音声、iPhoneでは「設定 ＞ アクセシビリティ ＞ 読み上げコンテンツ ＞ 声 ＞ 英語（アメリカ）」から高品質音声を追加すると、より自然に聞こえる場合があります。男女の判定は音声名に基づく推定です。
       </div>
     </div>
   </div>
@@ -777,36 +804,54 @@
     }
 
     // ============================================================
-    // アメリカ英語（en-US）限定・ナチュラル音声優先＆男女判定
+    // アメリカ英語（en-US）限定・自然音声優先・男女選択
+    // Web Speech APIには性別の標準プロパティがないため、音声名/URIから推定する。
+    // 推定できない音声は、ユーザーが明示的に表示した場合だけ候補に含める。
     // ============================================================
     const FEMALE_HINTS = [
-      "aria", "jenny", "emma", "michelle", "ana", "samantha", "ava", "allison",
-      "susan", "victoria", "karen", "zira", "eva", "joanna", "salli", "kendra",
-      "ivy", "kimberly", "female", "woman", "google us english"
+      "aria", "jenny", "emma", "michelle", "ana", "samantha", "ava",
+      "allison", "susan", "victoria", "karen", "zira", "eva", "joanna",
+      "salli", "kendra", "ivy", "kimberly", "june", "nicky", "noelle",
+      "tessa", "female", "woman"
     ];
     const MALE_HINTS = [
       "andrew", "guy", "christopher", "eric", "roger", "steffan", "alex",
-      "tom", "nathan", "aaron", "david", "mark", "matthew", "joey", "justin",
-      "male", "man"
+      "tom", "nathan", "aaron", "david", "mark", "matthew", "joey",
+      "justin", "daniel", "fred", "gordon", "brian", "ryan", "male", "man"
     ];
 
     let allUsVoices = [];
     let filteredUsVoices = [];
+    let voiceRetryCount = 0;
+    let voiceRetryTimer = null;
 
-    function detectGender(voiceName) {
-      const n = voiceName.toLowerCase();
-      if (MALE_HINTS.some((k) => new RegExp(`\\b${k}\\b`).test(n))) return "male";
-      if (FEMALE_HINTS.some((k) => n.includes(k))) return "female";
+    const voiceStatus = document.getElementById("voiceStatus");
+    const includeUnknownVoices = document.getElementById("includeUnknownVoices");
+    const testVoiceBtn = document.getElementById("testVoiceBtn");
+
+    function voiceIdentity(voice) {
+      return `${voice.name || ""} ${voice.voiceURI || ""}`.toLowerCase();
+    }
+
+    function detectGender(voice) {
+      const identity = voiceIdentity(voice);
+      // Android/Google系の識別子に含まれる female_1 / male_1 も判定する。
+      if (/(^|[^a-z])female(?:[_\-\s]?\d+)?([^a-z]|$)/i.test(identity) ||
+          FEMALE_HINTS.some((hint) => identity.includes(hint))) return "female";
+      if (/(^|[^a-z])male(?:[_\-\s]?\d+)?([^a-z]|$)/i.test(identity) ||
+          MALE_HINTS.some((hint) => identity.includes(hint))) return "male";
       return "unknown";
     }
 
     function naturalScore(voice) {
-      const n = voice.name.toLowerCase();
+      const identity = voiceIdentity(voice);
       let score = 0;
-      if (n.includes("natural") || n.includes("neural")) score += 100;
-      if (n.includes("premium") || n.includes("enhanced") || n.includes("siri")) score += 80;
-      if (n.includes("google us english")) score += 60;
-      if (!voice.localService) score += 20; // クラウド高品質音声を優先
+      // Neural/Natural/Online系を優先。ただし実際の音質は端末・OSに依存する。
+      if (/neural|natural/.test(identity)) score += 120;
+      if (/online|premium|enhanced/.test(identity)) score += 80;
+      if (/siri/.test(identity)) score += 50;
+      if (/google us english/.test(identity)) score += 35;
+      if (voice.localService === false) score += 20;
       return score;
     }
 
@@ -815,75 +860,132 @@
       return checked ? checked.value : "female";
     }
 
-    function populateVoices() {
-      const all = window.speechSynthesis.getVoices();
-      // オーストラリア(en-AU)・イギリス(en-GB)・インド(en-IN)等を除外し、アメリカ英語(en-US / en_US)のみ抽出
-      allUsVoices = all
-        .filter((v) => {
-          const lang = (v.lang || "").replace("_", "-").toLowerCase();
-          return lang === "en-us";
-        })
-        .sort((a, b) => naturalScore(b) - naturalScore(a));
+    function getSelectedVoice() {
+      const idx = Number(voiceSelect.value);
+      return Number.isInteger(idx) && idx >= 0 ? (filteredUsVoices[idx] || null) : null;
+    }
 
-      // 万一 en-US が1つも返らない端末のみ en で始まる英語にフォールバック
-      if (allUsVoices.length === 0) {
-        allUsVoices = all
-          .filter((v) => (v.lang || "").toLowerCase().startsWith("en"))
-          .sort((a, b) => naturalScore(b) - naturalScore(a));
-      }
-
-      filterVoicesByGender();
+    function updateVoiceStatus(message) {
+      if (voiceStatus) voiceStatus.textContent = message;
     }
 
     function filterVoicesByGender() {
       const gender = getSelectedGender();
-      const matched = allUsVoices.filter((v) => detectGender(v.name) === gender);
-      const unknown = allUsVoices.filter((v) => detectGender(v.name) === "unknown");
-
-      // 指定性別の音声を先頭に、判定不能な汎用音声を後ろに配置（0件なら全en-USを表示）
-      if (matched.length > 0) {
-        filteredUsVoices = [...matched, ...unknown];
-      } else {
-        filteredUsVoices = [...allUsVoices];
-      }
+      const matched = allUsVoices.filter((voice) => detectGender(voice) === gender);
+      const unknown = includeUnknownVoices.checked
+        ? allUsVoices.filter((voice) => detectGender(voice) === "unknown")
+        : [];
+      filteredUsVoices = [...matched, ...unknown];
 
       voiceSelect.innerHTML = "";
       if (filteredUsVoices.length === 0) {
         const opt = document.createElement("option");
         opt.value = "";
-        opt.textContent = "既定のアメリカ英語音声 (en-US)";
+        opt.textContent = allUsVoices.length === 0
+          ? "米国英語（en-US）の音声がありません"
+          : `${gender === "female" ? "女性" : "男性"}の米国英語音声がありません`;
         voiceSelect.appendChild(opt);
+        voiceSelect.disabled = true;
+        if (isPlaying) stopSpeech();
+        if (allUsVoices.length === 0) {
+          updateVoiceStatus("この端末/ブラウザでは米国英語（en-US）の音声が見つかりません。端末の音声設定で「英語（米国）」を追加してください。オーストラリア英語やインド英語には自動で切り替えません。");
+        } else {
+          updateVoiceStatus(`${gender === "female" ? "女性" : "男性"}と判定できる米国英語音声がありません。「性別不明の米国英語音声も表示」をオンにして試聴するか、端末に別の米国英語音声を追加してください。`);
+        }
         return;
       }
 
-      filteredUsVoices.forEach((v, idx) => {
+      filteredUsVoices.forEach((voice, idx) => {
         const opt = document.createElement("option");
         opt.value = String(idx);
-        const g = detectGender(v.name);
-        const gLabel = g === "female" ? "女性" : g === "male" ? "男性" : "標準";
-        // 見やすいように括弧内の冗長な言語表記を整理
-        const cleanName = v.name.replace(/^Microsoft\s+/i, "").replace(/\s*-\s*English\s*\(United States\)/i, "");
-        opt.textContent = `[${gLabel}] ${cleanName}`;
+        const g = detectGender(voice);
+        const gLabel = g === "female" ? "女性" : g === "male" ? "男性" : "性別不明";
+        const cleanName = (voice.name || "en-US voice")
+          .replace(/^Microsoft\s+/i, "")
+          .replace(/\s*-\s*English\s*\(United States\)/i, "");
+        const quality = naturalScore(voice) >= 80 ? "・高品質候補" : "";
+        opt.textContent = `[${gLabel}] ${cleanName}${quality}`;
         voiceSelect.appendChild(opt);
       });
-
+      voiceSelect.disabled = false;
       voiceSelect.selectedIndex = 0;
 
-      // 再生中なら新しい声で現在の文から再開
+      if (matched.length > 0) {
+        const best = filteredUsVoices[0];
+        const qualityMessage = naturalScore(best) >= 80
+          ? "高品質候補（Natural/Neural/Online等）を優先表示しています。"
+          : "利用可能な米国英語音声を表示しています。音質は端末の音声エンジンによって異なります。";
+        updateVoiceStatus(`${allUsVoices.length}個の米国英語音声を検出。${matched.length}個の${gender === "female" ? "女性" : "男性"}音声を表示中。${qualityMessage}`);
+      } else {
+        updateVoiceStatus("性別を判定できない米国英語音声です。試聴して声質を確認してください。男女の別は保証できません。");
+      }
+
       if (isPlaying && !isPaused) {
         playSessionId += 1;
         speakSentence(currentSentIdx, playSessionId);
       }
     }
 
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) {
+        voiceSelect.innerHTML = '<option value="">このブラウザは音声読み上げに未対応です</option>';
+        voiceSelect.disabled = true;
+        updateVoiceStatus("このブラウザはWeb Speech APIに対応していません。");
+        return;
+      }
+
+      const all = window.speechSynthesis.getVoices() || [];
+      allUsVoices = all
+        .filter((voice) => (voice.lang || "").replace(/_/g, "-").toLowerCase() === "en-us")
+        .sort((a, b) => naturalScore(b) - naturalScore(a));
+      filterVoicesByGender();
+
+      if (all.length === 0 && voiceRetryCount < 20) {
+        voiceRetryCount += 1;
+        if (voiceRetryTimer) clearTimeout(voiceRetryTimer);
+        voiceRetryTimer = setTimeout(populateVoices, 250);
+      } else {
+        voiceRetryCount = 0;
+        if (voiceRetryTimer) clearTimeout(voiceRetryTimer);
+        voiceRetryTimer = null;
+      }
+    }
+
+    function testSelectedVoice() {
+      const voice = getSelectedVoice();
+      if (!voice) {
+        updateVoiceStatus("試聴できる音声がありません。性別不明の音声を含めるか、端末に米国英語音声を追加してください。");
+        return;
+      }
+      if (isPlaying) stopSpeech();
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(
+        "Hi, how are you doing today? I was wondering if you could give me a hand."
+      );
+      utter.voice = voice;
+      utter.lang = "en-US";
+      utter.rate = parseFloat(rateSlider.value);
+      utter.onstart = () => {
+        statusLine.textContent = `試聴中: ${voice.name}（en-US）`;
+      };
+      utter.onerror = (event) => {
+        statusLine.textContent = `試聴エラー: ${event.error}`;
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
     if ("speechSynthesis" in window) {
       populateVoices();
       window.speechSynthesis.onvoiceschanged = populateVoices;
+      // 一部のスマートフォンでは音声一覧の準備が遅れるため、短時間再確認する。
+      voiceRetryTimer = setTimeout(populateVoices, 300);
     }
 
     document.querySelectorAll('input[name="voiceGender"]').forEach((radio) => {
       radio.addEventListener("change", filterVoicesByGender);
     });
+    includeUnknownVoices.addEventListener("change", filterVoicesByGender);
+    testVoiceBtn.addEventListener("click", testSelectedVoice);
 
     function speakSentence(idx, sessionId) {
       if (sessionId !== playSessionId) return;
@@ -905,12 +1007,19 @@
       }
 
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(sentences[idx].text);
-      utter.lang = "en-US";
-      const vIdx = Number(voiceSelect.value);
-      if (filteredUsVoices[vIdx]) {
-        utter.voice = filteredUsVoices[vIdx];
+      const selectedVoice = getSelectedVoice();
+      if (!selectedVoice || (selectedVoice.lang || "").replace(/_/g, "-").toLowerCase() !== "en-us") {
+        isPlaying = false;
+        isPaused = false;
+        playBtn.textContent = "▶ 再生";
+        statusLine.textContent = "選択した性別の米国英語音声がありません。音声設定を確認してください。";
+        updateSeekUI();
+        return;
       }
+
+      const utter = new SpeechSynthesisUtterance(sentences[idx].text);
+      utter.voice = selectedVoice;
+      utter.lang = "en-US";
       utter.rate = parseFloat(rateSlider.value);
 
       utter.onend = () => {
@@ -925,8 +1034,8 @@
         }
       };
 
-      const voiceLabel = filteredUsVoices[vIdx] ? filteredUsVoices[vIdx].name : "en-US";
-      statusLine.textContent = `再生中（${idx + 1} / ${sentences.length} 文目）| 音声: ${voiceLabel}`;
+      const voiceLabel = selectedVoice.name || "en-US";
+      statusLine.textContent = `再生中（${idx + 1} / ${sentences.length} 文目）| 米国英語音声: ${voiceLabel}`;
       window.speechSynthesis.speak(utter);
     }
 
@@ -942,6 +1051,11 @@
           return;
         }
         setMode("read");
+      }
+
+      if (!getSelectedVoice()) {
+        statusLine.textContent = "選択中の性別の米国英語音声がありません。端末の音声設定を確認するか、性別不明の音声も表示してください。";
+        return;
       }
 
       if (sentences.length === 0) {
