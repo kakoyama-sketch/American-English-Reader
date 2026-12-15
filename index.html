@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>アメリカ英語リーダー（音声読み上げ＆ワンタッチ英和辞書）</title>
+  <title>アメリカ英語リーダー（ナチュラル音声・男女切替＆辞書）</title>
   <style>
     :root {
       --bg: #f5f7fb;
@@ -130,7 +130,7 @@
 
     textarea#inputText {
       width: 100%;
-      height: 220px;
+      height: 210px;
       padding: 12px 14px;
       font-size: 16px;
       line-height: 1.65;
@@ -144,7 +144,7 @@
     .reader-view {
       display: none;
       width: 100%;
-      min-height: 220px;
+      min-height: 210px;
       max-height: 380px;
       overflow-y: auto;
       padding: 14px 16px;
@@ -186,26 +186,61 @@
       justify-content: space-between;
       gap: 10px;
       margin-top: 12px;
-      padding-bottom: 12px;
+      padding-bottom: 10px;
       border-bottom: 1px solid #eef2f6;
       font-size: 13px;
     }
 
-    .left-actions,
-    .voice-settings {
+    .left-actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
 
+    .voice-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .gender-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .gender-group label {
+      cursor: pointer;
+      font-weight: normal;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
     select#voiceSelect {
-      max-width: 240px;
+      max-width: 260px;
       padding: 5px 8px;
       font-size: 13px;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       background: #fff;
+    }
+
+    .rate-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .seek-row {
@@ -235,6 +270,13 @@
       font-size: 13px;
       color: #4b5563;
       min-height: 20px;
+    }
+
+    .voice-tip {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #6b7280;
+      line-height: 1.5;
     }
 
     /* 辞書ツールチップ */
@@ -270,7 +312,7 @@
 <body>
   <div class="container">
     <div class="header">
-      <h1>アメリカ英語リーダー（音声読み上げ＆辞書）</h1>
+      <h1>アメリカ英語リーダー（ナチュラル音声・男女切替＆辞書）</h1>
       <span id="dictStatus" class="dict-badge">辞書: 準備中…</span>
     </div>
 
@@ -289,19 +331,30 @@
       <!-- 辞書＆ハイライト表示エリア -->
       <div id="readerView" class="reader-view"></div>
 
-      <!-- 設定行 -->
+      <!-- テキスト操作行 -->
       <div class="controls-row">
         <div class="left-actions">
           <button id="pasteBtn" class="btn" type="button">クリップボードから貼り付け</button>
           <button id="sampleBtn" class="btn" type="button">サンプル英文</button>
           <button id="clearBtn" class="btn" type="button">クリア</button>
         </div>
-        <div class="voice-settings">
-          <label for="voiceSelect">声:</label>
-          <select id="voiceSelect"></select>
+        <div class="rate-group">
           <label for="rateSlider">速さ:</label>
           <input id="rateSlider" type="range" min="0.6" max="1.6" step="0.1" value="1.0" style="width:110px;" />
           <span id="rateVal">1.0x</span>
+        </div>
+      </div>
+
+      <!-- アメリカ英語 音声設定パネル（男女切替＆ナチュラル音声選択） -->
+      <div class="voice-panel">
+        <div class="gender-group">
+          <span>アメリカ英語 (en-US):</span>
+          <label><input type="radio" name="voiceGender" value="female" checked /> 女性</label>
+          <label><input type="radio" name="voiceGender" value="male" /> 男性</label>
+        </div>
+        <div>
+          <label for="voiceSelect">音声詳細:</label>
+          <select id="voiceSelect"></select>
         </div>
       </div>
 
@@ -323,6 +376,9 @@
       </div>
 
       <div id="statusLine" class="status-line">英文を貼り付けて「▶ 再生」を押してください</div>
+      <div class="voice-tip">
+        ※ より人間らしい自然なアメリカ英語で聴くコツ：PCでは <strong>Microsoft Edge</strong>（Aria / Andrew / Jenny などの Natural 音声が無料で使えます）、iPhoneでは「設定 ＞ アクセシビリティ ＞ 読み上げコンテンツ ＞ 声 ＞ 英語（アメリカ）」から高品質（拡張）音声を追加すると一段と自然になります。
+      </div>
     </div>
   </div>
 
@@ -614,7 +670,6 @@
     function splitIntoSentences(text) {
       const cleaned = cleanText(text);
       if (!cleaned) return [];
-      // 段落ごとに分け、文末記号(. ! ?)の後ろで分割
       const paragraphs = cleaned.split(/\n+/);
       const result = [];
       for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
@@ -643,7 +698,6 @@
         sentSpan.className = "sentence";
         sentSpan.dataset.sentIdx = String(sIdx);
 
-        // 単語と記号に分解して span 化
         let lastIndex = 0;
         const str = sentObj.text;
         WORD_RE.lastIndex = 0;
@@ -657,7 +711,6 @@
           wSpan.dataset.word = match[0];
           wSpan.textContent = match[0];
 
-          // PCマウスオーバー
           wSpan.addEventListener("mouseenter", (e) => {
             clearTimeout(hoverTimer);
             hoverTimer = setTimeout(() => {
@@ -668,7 +721,6 @@
             clearTimeout(hoverTimer);
           });
 
-          // クリック・タップで即座に意味表示
           wSpan.addEventListener("click", (e) => {
             e.stopPropagation();
             handleWordLookup(wSpan, e.clientX, e.clientY);
@@ -681,7 +733,6 @@
           sentSpan.appendChild(document.createTextNode(str.slice(lastIndex)));
         }
 
-        // 文の空白をクリックしたらその文から再生
         sentSpan.addEventListener("click", () => {
           hideTooltip();
           jumpToSentence(sIdx, true);
@@ -726,20 +777,78 @@
     }
 
     // ============================================================
-    // 音声合成（Web Speech API - en-US 優先）
+    // アメリカ英語（en-US）限定・ナチュラル音声優先＆男女判定
     // ============================================================
-    let usVoices = [];
+    const FEMALE_HINTS = [
+      "aria", "jenny", "emma", "michelle", "ana", "samantha", "ava", "allison",
+      "susan", "victoria", "karen", "zira", "eva", "joanna", "salli", "kendra",
+      "ivy", "kimberly", "female", "woman", "google us english"
+    ];
+    const MALE_HINTS = [
+      "andrew", "guy", "christopher", "eric", "roger", "steffan", "alex",
+      "tom", "nathan", "aaron", "david", "mark", "matthew", "joey", "justin",
+      "male", "man"
+    ];
+
+    let allUsVoices = [];
+    let filteredUsVoices = [];
+
+    function detectGender(voiceName) {
+      const n = voiceName.toLowerCase();
+      if (MALE_HINTS.some((k) => new RegExp(`\\b${k}\\b`).test(n))) return "male";
+      if (FEMALE_HINTS.some((k) => n.includes(k))) return "female";
+      return "unknown";
+    }
+
+    function naturalScore(voice) {
+      const n = voice.name.toLowerCase();
+      let score = 0;
+      if (n.includes("natural") || n.includes("neural")) score += 100;
+      if (n.includes("premium") || n.includes("enhanced") || n.includes("siri")) score += 80;
+      if (n.includes("google us english")) score += 60;
+      if (!voice.localService) score += 20; // クラウド高品質音声を優先
+      return score;
+    }
+
+    function getSelectedGender() {
+      const checked = document.querySelector('input[name="voiceGender"]:checked');
+      return checked ? checked.value : "female";
+    }
 
     function populateVoices() {
       const all = window.speechSynthesis.getVoices();
-      const enUS = all.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en-us"));
-      const enAny = all.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
-      usVoices = enUS.length > 0 ? enUS : (enAny.length > 0 ? enAny : all);
+      // オーストラリア(en-AU)・イギリス(en-GB)・インド(en-IN)等を除外し、アメリカ英語(en-US / en_US)のみ抽出
+      allUsVoices = all
+        .filter((v) => {
+          const lang = (v.lang || "").replace("_", "-").toLowerCase();
+          return lang === "en-us";
+        })
+        .sort((a, b) => naturalScore(b) - naturalScore(a));
 
-      const prevSelected = voiceSelect.value;
+      // 万一 en-US が1つも返らない端末のみ en で始まる英語にフォールバック
+      if (allUsVoices.length === 0) {
+        allUsVoices = all
+          .filter((v) => (v.lang || "").toLowerCase().startsWith("en"))
+          .sort((a, b) => naturalScore(b) - naturalScore(a));
+      }
+
+      filterVoicesByGender();
+    }
+
+    function filterVoicesByGender() {
+      const gender = getSelectedGender();
+      const matched = allUsVoices.filter((v) => detectGender(v.name) === gender);
+      const unknown = allUsVoices.filter((v) => detectGender(v.name) === "unknown");
+
+      // 指定性別の音声を先頭に、判定不能な汎用音声を後ろに配置（0件なら全en-USを表示）
+      if (matched.length > 0) {
+        filteredUsVoices = [...matched, ...unknown];
+      } else {
+        filteredUsVoices = [...allUsVoices];
+      }
+
       voiceSelect.innerHTML = "";
-
-      if (usVoices.length === 0) {
+      if (filteredUsVoices.length === 0) {
         const opt = document.createElement("option");
         opt.value = "";
         opt.textContent = "既定のアメリカ英語音声 (en-US)";
@@ -747,15 +856,23 @@
         return;
       }
 
-      usVoices.forEach((v, idx) => {
+      filteredUsVoices.forEach((v, idx) => {
         const opt = document.createElement("option");
         opt.value = String(idx);
-        opt.textContent = `${v.name} (${v.lang})`;
+        const g = detectGender(v.name);
+        const gLabel = g === "female" ? "女性" : g === "male" ? "男性" : "標準";
+        // 見やすいように括弧内の冗長な言語表記を整理
+        const cleanName = v.name.replace(/^Microsoft\s+/i, "").replace(/\s*-\s*English\s*\(United States\)/i, "");
+        opt.textContent = `[${gLabel}] ${cleanName}`;
         voiceSelect.appendChild(opt);
       });
 
-      if (prevSelected && voiceSelect.querySelector(`option[value="${prevSelected}"]`)) {
-        voiceSelect.value = prevSelected;
+      voiceSelect.selectedIndex = 0;
+
+      // 再生中なら新しい声で現在の文から再開
+      if (isPlaying && !isPaused) {
+        playSessionId += 1;
+        speakSentence(currentSentIdx, playSessionId);
       }
     }
 
@@ -763,6 +880,10 @@
       populateVoices();
       window.speechSynthesis.onvoiceschanged = populateVoices;
     }
+
+    document.querySelectorAll('input[name="voiceGender"]').forEach((radio) => {
+      radio.addEventListener("change", filterVoicesByGender);
+    });
 
     function speakSentence(idx, sessionId) {
       if (sessionId !== playSessionId) return;
@@ -778,7 +899,6 @@
       currentSentIdx = idx;
       updateSeekUI();
 
-      // 現在の文が見える位置へ自動スクロール
       const activeEl = readerView.querySelector(`.sentence[data-sent-idx="${idx}"]`);
       if (activeEl) {
         activeEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -788,8 +908,8 @@
       const utter = new SpeechSynthesisUtterance(sentences[idx].text);
       utter.lang = "en-US";
       const vIdx = Number(voiceSelect.value);
-      if (usVoices[vIdx]) {
-        utter.voice = usVoices[vIdx];
+      if (filteredUsVoices[vIdx]) {
+        utter.voice = filteredUsVoices[vIdx];
       }
       utter.rate = parseFloat(rateSlider.value);
 
@@ -805,7 +925,8 @@
         }
       };
 
-      statusLine.textContent = `再生中（${idx + 1} / ${sentences.length} 文目）`;
+      const voiceLabel = filteredUsVoices[vIdx] ? filteredUsVoices[vIdx].name : "en-US";
+      statusLine.textContent = `再生中（${idx + 1} / ${sentences.length} 文目）| 音声: ${voiceLabel}`;
       window.speechSynthesis.speak(utter);
     }
 
@@ -828,7 +949,6 @@
         if (sentences.length === 0) return;
       }
 
-      // 再生中なら一時停止
       if (isPlaying && !isPaused) {
         isPaused = true;
         window.speechSynthesis.pause();
@@ -837,7 +957,6 @@
         return;
       }
 
-      // 一時停止中なら再開
       if (isPlaying && isPaused) {
         isPaused = false;
         window.speechSynthesis.resume();
@@ -846,7 +965,6 @@
         return;
       }
 
-      // 新規再生開始
       isPlaying = true;
       isPaused = false;
       playSessionId += 1;
@@ -914,6 +1032,13 @@
       }
     });
 
+    voiceSelect.addEventListener("change", () => {
+      if (isPlaying && !isPaused) {
+        playSessionId += 1;
+        speakSentence(currentSentIdx, playSessionId);
+      }
+    });
+
     document.getElementById("pasteBtn").addEventListener("click", async () => {
       try {
         const text = await navigator.clipboard.readText();
@@ -945,7 +1070,6 @@
       statusLine.textContent = "クリアしました";
     });
 
-    // 画面の余白クリックやスクロールで辞書ポップアップを閉じる
     document.addEventListener("click", (e) => {
       if (!tooltip.contains(e.target) && !e.target.classList.contains("word")) {
         hideTooltip();
@@ -953,7 +1077,6 @@
     });
     readerView.addEventListener("scroll", hideTooltip);
 
-    // 起動時に辞書をロード
     initDictionary();
   </script>
 </body>
